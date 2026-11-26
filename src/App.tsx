@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion, useReducedMotion, useMotionValue, useSpring } from "framer-motion";
 import {
   ArrowDownRight,
   ArrowUpRight,
@@ -14,6 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { portfolio } from "./data/portfolio";
+import Cursor from "./components/Cursor";
 
 type Project = (typeof portfolio.projects)[number];
 type GitHubRepo = { id: number; name: string; description: string | null; language: string | null; updated_at: string; html_url: string; fork: boolean };
@@ -69,16 +70,25 @@ function ProjectImage({ project, eager }: { project: Project; eager: boolean }) 
   </div>;
 }
 
-function ProjectCard({ project, large = false, eager = false }: { project: Project; large?: boolean; eager?: boolean }) {
+function ProjectCard({ project, large = false, eager = false, index = 0 }: { project: Project; large?: boolean; eager?: boolean; index?: number }) {
+  const reducedMotion = useReducedMotion();
+  const rotateX = useSpring(useMotionValue(0), { stiffness: 180, damping: 18 });
+  const rotateY = useSpring(useMotionValue(0), { stiffness: 180, damping: 18 });
+  const tilt = (event: React.PointerEvent<HTMLElement>) => {
+    if (reducedMotion || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    rotateX.set(((event.clientY - rect.top) / rect.height - .5) * -8);
+    rotateY.set(((event.clientX - rect.left) / rect.width - .5) * 8);
+  };
   return (
-    <article className={large ? "project project-large" : "project"}>
+    <motion.article className={large ? "project project-large" : "project"} style={{ rotateX, rotateY }} onPointerMove={tilt} onPointerLeave={() => { rotateX.set(0); rotateY.set(0); }} initial={reducedMotion ? false : { opacity: .85, y: 10 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, amount: .12 }} transition={{ duration: .45, delay: Math.min(index * .04, .2), ease: [0.16, 1, .3, 1] }}>
       <div className="project-topline"><span className="status">{project.name === "Karpathy YouTube Recommendation" ? "Experimental / Not Deployed" : project.status}</span><ArrowUpRight aria-hidden="true" size={18} /></div>
       <ProjectImage project={project} eager={eager} />
       <h3>{project.name}</h3>
       <p>{project.description}</p>
       <Tags project={project} />
       <ProjectLinks project={project} />
-    </article>
+    </motion.article>
   );
 }
 
@@ -93,10 +103,23 @@ function Section({ id, title, children }: { id: string; title: string; children:
       viewport={{ once: true, amount: 0.12 }}
       transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
     >
-      <div className="section-heading"><span>{title}</span><i /></div>
+      <motion.div className="section-heading" initial={reducedMotion ? false : { opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: .45, ease: [0.16, 1, .3, 1] }}><span>{title}</span><motion.i initial={reducedMotion ? false : { scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true }} transition={{ duration: .6, ease: [0.16, 1, .3, 1] }} /></motion.div>
       {children}
     </motion.section>
   );
+}
+
+function Magnetic({ children }: { children: React.ReactNode }) {
+  const reducedMotion = useReducedMotion();
+  const x = useSpring(useMotionValue(0), { stiffness: 220, damping: 18 });
+  const y = useSpring(useMotionValue(0), { stiffness: 220, damping: 18 });
+  const move = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (reducedMotion || !window.matchMedia("(hover: hover) and (pointer: fine)").matches) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    x.set((event.clientX - rect.left - rect.width / 2) * .12);
+    y.set((event.clientY - rect.top - rect.height / 2) * .12);
+  };
+  return <motion.div className="magnetic" style={{ x, y }} onPointerMove={move} onPointerLeave={() => { x.set(0); y.set(0); }}>{children}</motion.div>;
 }
 
 function GitHubSection() {
@@ -140,14 +163,16 @@ function GitHubSection() {
     return () => { cancelled = true; };
   }, []);
 
+  const projectRepos = portfolio.projects.filter((project) => "github" in project).map((project) => ({ name: project.name, url: project.github }));
+  const featuredRepos = portfolio.projects.filter((project) => project.featured && "github" in project).map((project) => ({ name: project.name, url: project.github }));
+  const recent = data?.repos.filter((repo) => projectRepos.some((project) => project.url === repo.html_url)).slice(0, 4) ?? [];
   return <Section id="github" title="Open source and GitHub">
-    <div className="github-section">
-      <p className="github-intro">Live from my public GitHub profile.</p>
-      {data ? <>
-        <div className="github-stats"><span>{data.publicRepos} public repos</span><span>{data.followers} followers</span>{data.languages.map((language) => <span className="github-chip" key={language}>{language}</span>)}</div>
-        <div className="github-repos">{data.repos.map((repo) => <a className="github-repo" key={repo.id} href={repo.html_url} target="_blank" rel="noreferrer"><div><strong>{repo.name}</strong><p>{repo.description}</p></div><div><span>{repo.language}</span><time dateTime={repo.updated_at}>{new Intl.DateTimeFormat("en", { month: "short", year: "numeric" }).format(new Date(repo.updated_at))}</time><ArrowUpRight size={16} /></div></a>)}</div>
-      </> : loaded && <p className="github-fallback">GitHub details are temporarily unavailable.</p>}
-      <a className="button button-secondary" href={portfolio.contact.github} target="_blank" rel="noreferrer">View GitHub profile <ArrowUpRight size={16} /></a>
+    <p className="github-intro">Live from my public GitHub profile.</p>
+    <div className="github-skills">
+      <article className="github-row"><h3>Profile</h3><div>{data && <span className="github-value">{data.publicRepos} public repos</span>}<a className="github-chip" href={portfolio.contact.github} target="_blank" rel="noreferrer">View GitHub profile <ArrowUpRight size={13} /></a></div></article>
+      {data?.languages.length ? <article className="github-row"><h3>Top languages</h3><div>{data.languages.map((language) => <span className="github-chip" key={language}>{language}</span>)}</div></article> : null}
+      <article className="github-row"><h3>Featured repos</h3><div>{featuredRepos.map((repo) => <a className="github-chip" href={repo.url} target="_blank" rel="noreferrer" key={repo.name}>{repo.name}</a>)}</div></article>
+      {recent.length ? <article className="github-row"><h3>Recently updated</h3><div>{recent.map((repo) => <a className="github-chip" href={repo.html_url} target="_blank" rel="noreferrer" key={repo.id}>{repo.name}<small>{new Intl.DateTimeFormat("en", { month: "short", year: "numeric" }).format(new Date(repo.updated_at))}</small></a>)}</div></article> : loaded && data === null ? <article className="github-row"><h3>Recently updated</h3><div><span className="github-value">Available on GitHub</span></div></article> : null}
     </div>
   </Section>;
 }
@@ -156,6 +181,7 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [dark, setDark] = useState(false);
   const [active, setActive] = useState("about");
+  const [scrollProgress, setScrollProgress] = useState(0);
   const [heroImageFailed, setHeroImageFailed] = useState(false);
   const featured = useMemo(() => portfolio.projects.filter((project) => featureNames.has(project.name)), []);
 
@@ -171,6 +197,13 @@ export default function App() {
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
+
+  useEffect(() => {
+    const updateProgress = () => setScrollProgress(window.scrollY / Math.max(1, document.documentElement.scrollHeight - window.innerHeight));
+    updateProgress();
+    window.addEventListener("scroll", updateProgress, { passive: true });
+    return () => window.removeEventListener("scroll", updateProgress);
+  }, []);
 
   const closeMenu = () => setMenuOpen(false);
   const downloadResume = () => {
@@ -196,8 +229,10 @@ export default function App() {
 
   return (
     <>
+      <Cursor />
       <a className="skip-link" href="#main">Skip to content</a>
       <header className="site-header">
+        <motion.span className="nav-progress" style={{ scaleX: scrollProgress }} />
         <a href="#top" className="wordmark" aria-label="Mithun Kannan, home">MK<span>.</span></a>
         <nav className="desktop-nav" aria-label="Primary navigation">
           {navItems.map(([id, label]) => <a key={id} className={active === id ? "active" : ""} href={`#${id}`}>{label}</a>)}
@@ -218,19 +253,19 @@ export default function App() {
       <main id="main">
         <section id="top" className="hero">
           <div className="hero-copy">
-            <div className="hero-kicker">Python Backend Developer</div>
-            <h1>Mithun<br /><em>Kannan.</em></h1>
-            <p>Python backend developer building reliable APIs, AI-powered applications, knowledge systems, and practical developer tools.</p>
-            <div className="hero-actions">
-              <a className="button button-primary" href="#projects">View projects <ArrowDownRight size={17} /></a>
-              <button className="button button-secondary" onClick={downloadResume}>Download resume <Download size={16} /></button>
-            </div>
-            <div className="hero-links" aria-label="Profile links">
+            <motion.div className="hero-kicker" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45 }}>Python Backend Developer</motion.div>
+            <h1><motion.span className="hero-line" initial={{ opacity: 0, y: "100%" }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6, ease: [0.16, 1, .3, 1] }}>Mithun</motion.span><motion.em className="hero-line" initial={{ opacity: 0, y: "100%" }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .6, delay: .08, ease: [0.16, 1, .3, 1] }}>Kannan.</motion.em></h1>
+            <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, delay: .16 }}>Python backend developer building reliable APIs, AI-powered applications, knowledge systems, and practical developer tools.</motion.p>
+            <motion.div className="hero-actions" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, delay: .24 }}>
+              <Magnetic><a className="button button-primary" href="#projects">View projects <ArrowDownRight size={17} /></a></Magnetic>
+              <Magnetic><button className="button button-secondary" onClick={downloadResume}>Download resume <Download size={16} /></button></Magnetic>
+            </motion.div>
+            <motion.div className="hero-links" aria-label="Profile links" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: .45, delay: .3 }}>
               <a href={portfolio.contact.github} target="_blank" rel="noreferrer">GitHub</a>
               <a href={portfolio.contact.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>
               <a href={portfolio.contact.x} target="_blank" rel="noreferrer">X</a>
               <a href={portfolio.contact.email.startsWith("[") ? "#contact" : `mailto:${portfolio.contact.email}`}>Email</a>
-            </div>
+            </motion.div>
           </div>
           <div className="hero-media">
             {heroImageFailed ? <span className="hero-image-fallback" aria-label="Mithun Kannan image unavailable">MK</span> : <img src={portfolio.profile.image} alt="Mithun Kannan" width="1312" height="1199" loading="eager" decoding="async" onError={() => setHeroImageFailed(true)} />}
@@ -246,7 +281,7 @@ export default function App() {
         </Section>
 
         <Section id="projects" title="Featured projects">
-          <div className="featured-grid">{featured.map((project, index) => <ProjectCard key={project.name} project={project} large={index === 0} eager={index < 2} />)}</div>
+          <div className="featured-grid">{featured.map((project, index) => <ProjectCard key={project.name} project={project} large={index === 0} eager={index < 2} index={index} />)}</div>
         </Section>
 
         <ProjectCollection id="ai" title="AI & Knowledge Engineering" category="AI & Knowledge Engineering" />
@@ -276,5 +311,5 @@ export default function App() {
 function ProjectCollection({ id, title, category }: { id: string; title: string; category: Project["category"] }) {
   const projects = portfolio.projects.filter((project) => project.category === category && !featureNames.has(project.name));
   if (!projects.length) return null;
-  return <Section id={id} title={title}><div className="project-list">{projects.map((project) => <ProjectCard key={project.name} project={project} />)}</div></Section>;
+  return <Section id={id} title={title}><div className="project-list">{projects.map((project, index) => <ProjectCard key={project.name} project={project} index={index} />)}</div></Section>;
 }

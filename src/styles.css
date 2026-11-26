@@ -58,3 +58,43 @@ a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outlin
 a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 body { overflow-x: hidden; }
 @media (max-width: 760px) { .section { padding: 2.5rem 0; }.featured-grid, .project-list { grid-template-columns: minmax(0, 1fr); gap: 1rem; }.github-repo { align-items: flex-start; flex-direction: column; gap: .35rem; }.github-repo > div:last-child { flex-wrap: wrap; } }
+
+/* GitHub follows the skills section's restrained row system. */
+.github-intro { margin: 0 0 1rem; color: var(--muted); }
+.github-skills { border-top: 1px solid var(--line); }
+.github-row { display: grid; grid-template-columns: minmax(9rem, .32fr) 1fr; gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.github-row h3 { margin: 0; color: var(--muted); font-size: .78rem; font-weight: 500; }
+.github-row > div { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.github-value { color: var(--ink); font-size: .9rem; }
+.github-chip { display: inline-flex; align-items: center; gap: .25rem; border: 1px solid var(--line); border-radius: 999px; padding: .25rem .55rem; color: var(--muted); background: var(--accent-soft); font-size: .74rem; transition: transform .2s ease, background-color .2s ease, color .2s ease; }
+.github-chip small { color: var(--muted); font-size: .68rem; }
+.github-chip:hover { color: var(--accent); background: color-mix(in srgb, var(--accent-soft) 75%, var(--accent)); transform: translateY(-2px); }
+.github-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* Motion stays transform/opacity-only. */
+.hero-line { display: block; overflow: hidden; }
+.hero-line + .hero-line { font-family: var(--serif); font-weight: 400; letter-spacing: -.035em; }
+.project { transform-style: preserve-3d; will-change: transform; }
+.project:hover { box-shadow: 0 8px 16px color-mix(in srgb, var(--ink) 10%, transparent); }
+.nav-progress { position: absolute; right: 0; bottom: -1px; left: 0; height: 2px; transform-origin: left; background: var(--accent); }
+.desktop-nav a { position: relative; }
+.desktop-nav a.active::after { position: absolute; right: 0; bottom: -.55rem; left: 0; height: 1px; content: ""; background: var(--accent); animation: nav-underline .35s ease-out both; }
+@keyframes nav-underline { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+body, .site-header, .project, .button, .section, .education-grid > div { transition: background-color .3s ease, border-color .3s ease, color .3s ease; }
+
+/* Fine-pointer cursor only; touch devices retain their native cursor. */
+.custom-cursor { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  body, a, button, .project, .github-chip { cursor: none; }
+  .custom-cursor { display: block; }
+  .cursor-dot, .cursor-ring { position: fixed; top: 0; left: 0; z-index: 100; pointer-events: none; opacity: 0; transform: translate3d(-100px, -100px, 0); }
+  .cursor-dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--accent); opacity: 1; }
+  .cursor-ring { display: grid; width: 36px; height: 36px; margin: -18px 0 0 -18px; place-items: center; border: 1px solid var(--accent); border-radius: 50%; color: transparent; font-size: 9px; letter-spacing: .04em; transition: width .25s ease, height .25s ease, margin .25s ease, background-color .25s ease, color .25s ease, opacity .2s ease; }
+  .cursor-ring.cursor-active { width: 64px; height: 64px; margin: -32px 0 0 -32px; background: color-mix(in srgb, var(--accent) 15%, transparent); }
+  .cursor-ring.cursor-project { color: var(--accent); }
+  .cursor-ring.cursor-down { width: 28px; height: 28px; margin: -14px 0 0 -14px; }
+  .cursor-ring.cursor-hidden { opacity: 0; }
+  .cursor-dot.cursor-hidden { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .cursor-ring { display: none; }.project:hover { box-shadow: none; }.github-chip:hover { transform: none; }.desktop-nav a.active::after { animation: none; } }
+@media (max-width: 760px) { .github-row { grid-template-columns: 1fr; gap: .45rem; } }
